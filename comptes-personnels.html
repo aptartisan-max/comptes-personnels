@@ -239,7 +239,7 @@ const now = new Date();
 let cur = { y: now.getFullYear(), m: now.getMonth() };
 
 const $ = id => document.getElementById(id);
-const euro = n => n.toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
+const euro = n => Number(n).toLocaleString('fr-FR', { style:'currency', currency:'EUR' });
 const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) {} };
 const save = () => { saveLocal(); schedulePush(); };
 const monthKey = (y,m) => `${y}-${String(m+1).padStart(2,'0')}`;
@@ -262,7 +262,7 @@ function render(){
 
   $('tabs').innerHTML = store.cats.map(c => {
     const n = store.items[c.id].filter(a => !a.paid).length;
-    return `<button data-tab="${c.id}" class="${c.id === tab ? 'active' : ''}">
+    return `<button data-tab="${esc(c.id)}" class="${c.id === tab ? 'active' : ''}">
       <span class="ic">${esc(c.icon || '•')}</span>${esc(c.label)}<span class="n">${n ? n + ' en attente' : ''}</span></button>`;
   }).join('') + `<button class="add" data-tab="__add"><span class="ic">＋</span>Catégorie<span class="n"></span></button>`;
 
@@ -297,15 +297,15 @@ function render(){
   const visible = showDone ? items : items.filter(a => !a.paid);
   $('list').innerHTML = visible.length ? visible.map(a => `
     <div class="item ${a.paid ? 'done' : ''}">
-      <button class="check" data-act="toggle" data-id="${a.id}" aria-label="Marquer ${W.done}">${a.paid ? '✓' : ''}</button>
+      <button class="check" data-act="toggle" data-id="${esc(a.id)}" aria-label="Marquer ${W.done}">${a.paid ? '✓' : ''}</button>
       <div class="info">
         <div class="title">${esc(a.title)}</div>
         <div class="meta">${new Date(a.date + 'T12:00').toLocaleDateString('fr-FR', { day:'numeric', month:'short' })}${a.paid ? ' · ' + W.done : ''}</div>
       </div>
       <div class="price">${euro(a.amount)}</div>
       <div class="acts">
-        <button data-act="edit" data-id="${a.id}" aria-label="Modifier">✎</button>
-        <button data-act="del" data-id="${a.id}" aria-label="Supprimer">🗑</button>
+        <button data-act="edit" data-id="${esc(a.id)}" aria-label="Modifier">✎</button>
+        <button data-act="del" data-id="${esc(a.id)}" aria-label="Supprimer">🗑</button>
       </div>
     </div>`).join('')
     : `<div class="empty">${items.length ? 'Tout est réglé ce mois-ci 🎉' : 'Rien pour ce mois. Appuie sur le bouton en bas pour ajouter.'}</div>`;
@@ -481,7 +481,9 @@ async function pull(){
   badge('', 'Chargement…');
   try {
     const r = await fetch(syncUrl + (syncUrl.includes('?') ? '&' : '?') + 't=' + Date.now());
-    const remote = sanitize(await r.json());
+    const j = await r.json();
+    if (j && j.ok === false) throw new Error(j.error || 'accès refusé');
+    const remote = sanitize(j);
     pulled = true;
     if (dirty) { dirty = false; push(); return; } // modifs faites hors ligne : elles priment
     if (remote) {
